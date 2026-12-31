@@ -71,9 +71,9 @@ for attempt in range(2):
 
         if response is None or not response.text:
           if last_error is not None:
-        st.error(f"Gemini APIError ({last_error.code}): {last_error.message}")
-    st.warning("AI is busy right now—click **Process with AI** again in a moment.")
-    st.stop()
+           st.error(f"Gemini APIError ({last_error.code}): {last_error.message}")
+           st.warning("AI is busy right now—click **Process with AI** again in a moment.")
+           st.stop()
 
 
         try:
