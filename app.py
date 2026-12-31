@@ -62,7 +62,7 @@ for attempt in range(2):
             ),
         )
         break
-     except APIError as e:
+    except APIError as e:
         last_error = e
         if e.code in (503, 429, 500) and attempt == 0:
             time.sleep(1.5)
