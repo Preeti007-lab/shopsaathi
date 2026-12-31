@@ -48,32 +48,36 @@ if st.button("Process with AI") and user_command:
         User message: "{user_command}"
         """
         response = None
-        for model_name in ("gemini-3.5-flash-lite", "gemini-3.5-flash"):
-            response = None
-            last_error = None
+        last_error = None
 
-for attempt in range(2):
-    try:
-        response = client.models.generate_content(
-            model=model_name,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-            ),
-        )
-        break
-    except APIError as e:
-        last_error = e
-        if e.code in (503, 429, 500) and attempt == 0:
-            time.sleep(1.5)
-            continue
+        for model_name in
+("gemini-2.5-flash-lite", "gemini-2.5-flash"):
+          for attempt in range(2):
+             try:
+                response = client.models.generate_content(
+                 model=model_name,
+                 contents=prompt,
+                 config=
+types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                ),
+            )
+                 break
+              except Exception as e:
+                 last_error = e
+                 if getattr(e, "code", None) in (503, 429, 500) and attempt == 0:
+                   time.sleep(1.5)
+                   continue
+                 break
+         if response is not None:
         break
 
-        if response is None or not response.text:
-          if last_error is not None:
-           st.error(f"Gemini APIError ({last_error.code}): {last_error.message}")
-           st.warning("AI is busy right now—click **Process with AI** again in a moment.")
-           st.stop()
+      if response is None or not response.text:
+         if last_error is not None:
+             st.error(f"Gemini error: {last_error}")
+         st.warning("AI is busy right now—click **Process with AI** again in a moment.")
+         st.stop()
+
 
 
         try:
