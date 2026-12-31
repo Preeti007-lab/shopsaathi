@@ -62,7 +62,7 @@ types.GenerateContentConfig(
                   ),
                 )
                 break
-              except Exception as e:
+             except Exception as e:
                  last_error = e
                  if getattr(e, "code", None) in (503, 429, 500) and attempt == 0:
                    time.sleep(1.5)
