@@ -59,9 +59,9 @@ if st.button("Process with AI") and user_command:
                  config=
 types.GenerateContentConfig(
                     response_mime_type="application/json",
-                 ),
-               )
-               break
+                  ),
+                )
+                break
               except Exception as e:
                  last_error = e
                  if getattr(e, "code", None) in (503, 429, 500) and attempt == 0:
