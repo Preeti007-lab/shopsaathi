@@ -50,7 +50,7 @@ if st.button("Process with AI") and user_command:
         response = None
         for model_name in ("gemini-3.5-flash-lite", "gemini-3.5-flash"):
             response = None
-last_error = None
+            last_error = None
 
 for attempt in range(2):
     try:
@@ -62,7 +62,7 @@ for attempt in range(2):
             ),
         )
         break
-    except APIError as e:
+     except APIError as e:
         last_error = e
         if e.code in (503, 429, 500) and attempt == 0:
             time.sleep(1.5)
