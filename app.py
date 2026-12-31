@@ -76,7 +76,7 @@ if response is None or not response.text:
     st.stop()
 
 
-   try:
+    try:
             data = json.loads(response.text)
         except json.JSONDecodeError:
             st.warning("AI returned an unexpected format—please click **Process with AI** again.")
