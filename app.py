@@ -68,10 +68,10 @@ types.GenerateContentConfig(
                    time.sleep(1.5)
                    continue
                  break
-       if response is not None:
-        break
+          if response is not None:
+            break
 
-      if response is None or not response.text:
+        if response is None or not response.text:
          if last_error is not None:
              st.error(f"Gemini error: {last_error}")
          st.warning("AI is busy right now—click **Process with AI** again in a moment.")
