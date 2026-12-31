@@ -68,7 +68,7 @@ types.GenerateContentConfig(
                    time.sleep(1.5)
                    continue
                  break
-         if response is not None:
+       if response is not None:
         break
 
       if response is None or not response.text:
