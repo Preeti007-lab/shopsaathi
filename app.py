@@ -50,7 +50,7 @@ if st.button("Process with AI") and user_command:
         response = None
         last_error = None
 
-        for model_name in("gemini-2.5-flash-lite", "gemini-2.5-flash"):
+        for model_name in("gemini-3.5-flash-lite", "gemini-3.8-flash"):
           for attempt in range(2):
              try:
                 response = client.models.generate_content(
