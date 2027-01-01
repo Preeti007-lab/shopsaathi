@@ -13,7 +13,6 @@ from features import (
     render_daily_summary,
     render_restock_export,
     render_udhaar_section,
-    undo_last_sale,
 )
 
 load_dotenv()
@@ -95,6 +94,65 @@ def save_to_supabase(entry: dict):
     st.success(f"Saved! {qty:g} x {item_name} (₹{total_cost:.0f}, {payment_type}) for {customer_name}.")
 
 
+def undo_last_sale(supabase_client) -> bool:
+    """Marks the latest active transaction undone and rolls back stock + udhaar."""
+    res = (
+        supabase_client.table("transactions")
+        .select("*")
+        .eq("is_undone", False)
+        .order("id", desc=True)
+        .limit(1)
+        .execute()
+    )
+    if not res.data:
+        return False
+
+    tx = res.data[0]
+    tx_id = tx["id"]
+    req_id = tx.get("request_id")
+    item_name = tx.get("item_name")
+    qty = float(tx.get("qty") or 0)
+    amount = float(tx.get("total_amount") or 0)
+    payment_type = tx.get("payment_type")
+    customer_name = tx.get("customer_name")
+
+    # 1. Mark transaction undone
+    supabase_client.table("transactions").update({"is_undone": True}).eq("id", tx_id).execute()
+
+    # 2. Restore stock in `products`
+    if item_name and qty:
+        prod_res = supabase_client.table("products").select("*").ilike("name", item_name).execute()
+        if prod_res.data:
+            prod = prod_res.data[0]
+            restored_qty = float(prod["stock_qty"]) + qty
+            supabase_client.table("products").update({"stock_qty": restored_qty}).eq("id", prod["id"]).execute()
+
+    # 3. Roll back `udhaar_entries` and `customers.udhaar_balance`
+    if payment_type == "udhaar" and customer_name and customer_name != "Walk-in":
+        if req_id:
+            supabase_client.table("udhaar_entries").update({"is_undone": True}).eq("request_id", req_id).execute()
+        else:
+            u_res = (
+                supabase_client.table("udhaar_entries")
+                .select("id")
+                .eq("customer_name", customer_name)
+                .eq("is_undone", False)
+                .order("id", desc=True)
+                .limit(1)
+                .execute()
+            )
+            if u_res.data:
+                supabase_client.table("udhaar_entries").update({"is_undone": True}).eq("id", u_res.data[0]["id"]).execute()
+
+        cust_res = supabase_client.table("customers").select("*").ilike("name", customer_name).execute()
+        if cust_res.data:
+            cust = cust_res.data[0]
+            new_bal = max(0, float(cust["udhaar_balance"]) - amount)
+            supabase_client.table("customers").update({"udhaar_balance": new_bal}).eq("id", cust["id"]).execute()
+
+    return True
+
+
 # --- 2. AI ACTION BAR ---
 user_command = st.text_input(
     "Type a store update (e.g., 'Ramesh took 2kg Sugar on udhaar' or 'Sold 3 Parle-G for cash'):"
@@ -134,11 +192,14 @@ if st.button("Process with AI") and user_command:
                     )
                     used_model = model_name
                     break
-                except Exception as e:
+                except APIError as e:
                     last_error = e
                     if getattr(e, "code", None) in (503, 429, 500) and attempt == 0:
                         time.sleep(1.5)
                         continue
+                    break
+                except Exception as e:
+                    last_error = e
                     break
             if response is not None:
                 break
@@ -155,13 +216,11 @@ if st.button("Process with AI") and user_command:
             st.warning("AI returned an unexpected format—please click **Process with AI** again.")
             st.stop()
 
-        # Look up price so the preview card shows the right amount
         prod_res = supabase.table("products").select("*").ilike("name", data["item"]).execute()
         unit_price = prod_res.data[0]["price"] if prod_res.data else 0
         item_name = prod_res.data[0]["name"] if prod_res.data else data["item"]
 
-        # Map your Gemini JSON keys to what render_confirm_card expects
-        st.session_state.pending_shopsaathi_entry = None  # reset any old card
+        st.session_state.pending_shopsaathi_entry = None
         st.session_state.parsed_preview = {
             "tx_type": "sale",
             "item_name": item_name,
@@ -172,7 +231,6 @@ if st.button("Process with AI") and user_command:
         }
         st.session_state.used_model = used_model
 
-# Render confirm card OUTSIDE the button block so edits survive reruns
 render_confirm_card(
     parsed_dict=st.session_state.parsed_preview,
     model_used=st.session_state.used_model,
@@ -183,13 +241,14 @@ render_confirm_card(
 st.divider()
 
 # --- 3. LIVE DASHBOARD ---
-products = supabase.table("products").select("*").execute().data
-customers = supabase.table("customers").select("*").execute().data
-txns = supabase.table("transactions").select("*").order("created_at", desc=True).execute().data
-udhaar_rows = supabase.table("udhaar_entries").select("*").execute().data
+products = supabase.table("products").select("*").order("id").execute().data
+customers = supabase.table("customers").select("*").order("id").execute().data
+txns = supabase.table("transactions").select("*").order("id", desc=True).execute().data
+try:
+    udhaar_rows = supabase.table("udhaar_entries").select("*").execute().data
+except Exception:
+    udhaar_rows = []
 
-# Daily Summary + Undo
-# Map your `transactions` columns (`total_amount`, `payment_type`) for render_daily_summary
 txns_for_summary = [
     {
         "amount": t.get("total_amount", 0),
@@ -198,6 +257,7 @@ txns_for_summary = [
         "is_undone": t.get("is_undone", False),
     }
     for t in txns
+    if not t.get("is_undone", False)
 ]
 render_daily_summary(txns_for_summary)
 
@@ -213,7 +273,6 @@ col1, col2 = st.columns(2)
 with col1:
     st.subheader("📦 Live Inventory")
     st.dataframe(products, use_container_width=True)
-    # Map `products` columns for render_restock_export
     inv_for_export = [
         {
             "item_name": p.get("name"),
