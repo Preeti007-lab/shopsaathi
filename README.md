@@ -59,7 +59,7 @@ ShopSaathi/
 
 ## 🐍 Bonus: Kirana Snake (Mini HTML5 Game)
 
-[Play Kirana Snake] https://preeti007-lab.github.io/shopsaathi/
+[Play Kirana Snake] https://preeti007-lab.github.io/shopsaathi/kirana_snake.html
 
 Save the code below as `kirana_snake.html` in the project root and double-click it to open in any browser.
 
