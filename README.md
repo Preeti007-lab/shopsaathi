@@ -151,4 +151,4 @@ Save the code below as `kirana_snake.html` in the project root and double-click 
 
 * Use test or clearly synthetic phone numbers in `customers` before triggering outbound reminders.
 * Keep `request_id` / idempotency guards intact so double-clicks never duplicate sales or rollbacks.
-*
+
